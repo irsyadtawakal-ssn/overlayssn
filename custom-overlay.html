@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Custom Chat Overlay</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            overflow: hidden;
+        }
+        
+        #container {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .message {
+            opacity: 0;
+            transform: translateY(20px);
+            animation: slideIn 0.5s forwards;
+            margin-bottom: 10px;
+        }
+        
+        @keyframes slideIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .username {
+            font-weight: bold;
+            color: #00D9FF;
+            font-size: 20px;
+            margin-right: 10px;
+        }
+        
+        .text {
+            color: white;
+            font-size: 18px;
+            display: inline;
+        }
+        
+        .badge {
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    
+    <script>
+        // Parse URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const session = urlParams.get('session');
+        
+        if (!session) {
+            alert('Session ID diperlukan! Tambahkan ?session=SESSIONID di URL');
+        }
+        
+        // WebRTC Connection
+        let peerConnection = null;
+        let dataChannel = null;
+        
+        async function connectToSession() {
+            const config = {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' }
+                ]
+            };
+            
+            peerConnection = new RTCPeerConnection(config);
+            
+            // Create data channel
+            dataChannel = peerConnection.createDataChannel('sendChannel');
+            
+            dataChannel.onopen = () => {
+                console.log('Data channel terbuka!');
+            };
+            
+            dataChannel.onmessage = (event) => {
+                handleMessage(JSON.parse(event.data));
+            };
+            
+            // Create offer dan connect
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+            
+            // Kirim offer ke server (implementasi tergantung Social Stream)
+            // Ini adalah contoh konsep, implementasi sebenarnya lebih kompleks
+        }
+        
+        function handleMessage(data) {
+            if (data.chatmessage) {
+                displayMessage(data);
+            }
+        }
+        
+        function displayMessage(data) {
+            const container = document.getElementById('container');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+            
+            // Username
+            const username = document.createElement('span');
+            username.className = 'username';
+            username.textContent = data.chatname || 'Anonymous';
+            messageDiv.appendChild(username);
+            
+            // Message text
+            const text = document.createElement('span');
+            text.className = 'text';
+            text.innerHTML = data.chatmessage || '';
+            messageDiv.appendChild(text);
+            
+            // Tambahkan ke container
+            container.innerHTML = ''; // Clear previous
+            container.appendChild(messageDiv);
+            
+            // Auto-hide setelah beberapa detik
+            setTimeout(() => {
+                messageDiv.style.opacity = '0';
+                setTimeout(() => messageDiv.remove(), 500);
+            }, 10000);
+        }
+        
+        // Connect saat halaman load
+        if (session) {
+            connectToSession();
+        }
+    </script>
+</body>
+</html>
